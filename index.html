@@ -57,6 +57,7 @@
   .saisie-affichage.ok { background: var(--success-bg); border-color: var(--success); color: var(--success); }
   .saisie-affichage.ko { background: var(--danger-bg); border-color: var(--danger); color: var(--danger); }
   .saisie-vide { color: var(--border); }
+  .cn-grand { font-size: 1.35rem; font-weight: 700; color: var(--text); letter-spacing: 2px; white-space: nowrap; }
   .ecoute-btns { display: flex; justify-content: center; gap: 8px; margin-top: 0.7rem; }
   .btn-ecoute { padding: 0.55rem 1rem; font-size: 0.95rem; font-weight: 700; border-radius: 12px; border: 1px solid var(--purple); background: var(--bg); color: var(--purple); cursor: pointer; }
   .en-texte { text-align: left; font-size: 0.9rem; line-height: 1.5; background: var(--bg); border-radius: 10px; padding: 0.7rem 0.8rem; margin-bottom: 0.6rem; color: var(--text); font-weight: 400; }
@@ -1323,7 +1324,7 @@ function direAnglais(texte, vitesse) {
    pour ne jamais tomber sur des variantes numériques absurdes */
 function eq(o) {
   return q({ category: o.cat, prompt: o.prompt, answer: o.answer, options: mkOptions(o.answer, o.faux), limit: o.limit || 25,
-    expl: o.expl, audio: o.audio || null, ecouteSeule: !!o.ecouteSeule });
+    expl: o.expl, audio: o.audio || null, ecouteSeule: !!o.ecouteSeule, svg: o.svg || null });
 }
 function enBanque(items) { const b = items[rnd(0, items.length - 1)]; return eq(b); }
 function unDe(arr) { return arr[rnd(0, arr.length - 1)]; }
@@ -1674,6 +1675,236 @@ function questionOrdreFractions(jeu, croissant) {
   return q({ category: 'Ranger des fractions', prompt: `Range ces fractions dans l'ordre ${croissant ? 'croissant (de la plus petite à la plus grande)' : 'décroissant (de la plus grande à la plus petite)'} : ${shuffle(jeu.fr.map(txtFrac)).join(' ; ')}`, answer, options, limit: 50,
     expl: `${explMemeDenominateur(jeu)} Dans l'ordre ${croissant ? 'croissant' : 'décroissant'} : <strong>${answer}</strong>.` });
 }
+
+/* ================= Méthodes chinoises ================= */
+/* Les méthodes de l'école primaire chinoise : la comptine des tables
+   (九九乘法表), le boulier (算盘), « faire dix » (凑十法) et « casser la
+   dizaine » (破十法), le calcul rapide (速算), les schémas en segments
+   (线段图), les grands problèmes classiques, la variation (一题多解) et le
+   calcul mental quotidien (口算). Tous les problèmes sont générés et
+   vérifiés par le calcul. */
+const CN_NIVEAUX = ['cm2', 'sixieme', 'singapour'];
+const CN_CHIFFRES = ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+/* un nombre de 1 à 81 en caractères, comme dans la comptine : 21 → 二十一, 10 → 一十 */
+function nombreChinois(n) {
+  if (n < 10) return CN_CHIFFRES[n];
+  if (n === 10) return '一十';
+  const t = Math.floor(n / 10), u = n % 10;
+  return (t > 1 ? CN_CHIFFRES[t] : '') + '十' + (u ? CN_CHIFFRES[u] : '');
+}
+/* une ligne de la comptine : petit facteur d'abord, « 得 » quand le produit n'a qu'un chiffre */
+function ligneComptine(a, b) { const p = a * b; return CN_CHIFFRES[a] + CN_CHIFFRES[b] + (p < 10 ? '得' : '') + nombreChinois(p); }
+function questionComptine() {
+  let a = rnd(2, 9), b = rnd(2, 9); if (a > b) [a, b] = [b, a];
+  const vers = Math.random() < 0.55;
+  if (vers) {
+    const faux = [[a, b + 1], [a + 1, b], [a, b - 1]].filter(([x, y]) => x >= 1 && y >= x && y <= 9).map(([x, y]) => `${x} × ${y} = ${x * y}`);
+    faux.push(`${a} × ${b} = ${a * b + 1}`, `${a} × ${b} = ${a * b - 1}`, `${a} × ${b} = ${a * b + 10}`);
+    return eq({ cat: 'La comptine 九九', prompt: `Que dit cette ligne de la comptine chinoise : <span class="cn-grand">${ligneComptine(a, b)}</span> ?`, answer: `${a} × ${b} = ${a * b}`, faux: [...new Set(faux)].slice(0, 3),
+      expl: `${CN_CHIFFRES[a]} = ${a}, ${CN_CHIFFRES[b]} = ${b}, puis le produit : ${nombreChinois(a * b)} = ${a * b}${a * b < 10 ? ' (得 « dé » signale un produit à un seul chiffre)' : ''}. Donc ${a} × ${b} = ${a * b}.` });
+  }
+  const p = a * b, faux = [
+    /* le piège : dire le grand facteur d'abord */
+    ...(a !== b ? [CN_CHIFFRES[b] + CN_CHIFFRES[a] + (p < 10 ? '得' : '') + nombreChinois(p)] : [CN_CHIFFRES[a] + CN_CHIFFRES[b] + nombreChinois(p + 10)]),
+    ligneComptine(a, b === 9 ? b - 1 : b + 1), (a > 2 ? ligneComptine(a - 1, b) : ligneComptine(a + 1, Math.max(a + 1, b))), CN_CHIFFRES[a] + CN_CHIFFRES[b] + (p - 1 < 10 ? '得' : '') + nombreChinois(Math.max(1, p - 1))];
+  return eq({ cat: 'La comptine 九九', prompt: `Quelle ligne de la comptine chinoise donne ${b} × ${a} ?`, answer: ligneComptine(a, b), faux: [...new Set(faux)].filter(x => x !== ligneComptine(a, b)).slice(0, 3),
+    expl: `La comptine dit toujours le <strong>petit facteur d'abord</strong> : ${b} × ${a} = ${a} × ${b} = ${a * b} → <strong>${ligneComptine(a, b)}</strong>. Grâce à cette règle, 45 lignes suffisent pour toutes les tables de 1 à 9.` });
+}
+
+/* ---------- Le boulier (算盘) ---------- */
+/* En haut, deux perles qui valent 5 ; en bas, cinq perles qui valent 1. Ne
+   comptent que les perles poussées contre la barre. On écrit un chiffre avec
+   au plus une perle du haut et quatre du bas. */
+function svgBoulier(n) {
+  const ch = String(n).split('').map(Number), k = ch.length, ecart = Math.min(48, 180 / k), W = ecart * k, x0 = (220 - W) / 2 + ecart / 2;
+  const noms = ['u', 'd', 'c', 'm'], barreY = 54;
+  let s = `<rect x="${x0 - ecart / 2 - 6}" y="6" width="${W + 12}" height="150" rx="6" fill="#F3E6D3" stroke="#8A5A2B" stroke-width="5"/>`;
+  s += `<line x1="${x0 - ecart / 2 - 4}" y1="${barreY}" x2="${x0 + W - ecart / 2 + 4}" y2="${barreY}" stroke="#8A5A2B" stroke-width="5"/>`;
+  ch.forEach((d, i) => {
+    const x = x0 + i * ecart, haut = d >= 5 ? 1 : 0, bas = d % 5;
+    s += `<line x1="${x}" y1="10" x2="${x}" y2="152" stroke="#8A5A2B" stroke-width="2"/>`;
+    /* perles du haut : la perle active descend contre la barre */
+    const yHaut = haut ? [18, barreY - 9] : [18, 32];
+    yHaut.forEach((y, j) => { const actif = haut && j === 1; s += `<ellipse cx="${x}" cy="${y}" rx="14" ry="6.5" fill="${actif ? '#D85A30' : '#C9B79C'}" stroke="#5A3A1B" stroke-width="1"/>`; });
+    /* perles du bas : les actives montent contre la barre, les autres restent en bas */
+    for (let j = 0; j < 5; j++) {
+      const actif = j < bas, y = actif ? barreY + 10 + j * 14 : 146 - (4 - j) * 14;
+      s += `<ellipse cx="${x}" cy="${y}" rx="14" ry="6.5" fill="${actif ? '#5B4FE8' : '#C9B79C'}" stroke="#2E2780" stroke-width="1"/>`;
+    }
+    s += `<text x="${x}" y="172" text-anchor="middle" font-size="12" fill="#6B6880">${noms[k - 1 - i]}</text>`;
+  });
+  return svgWrap(s);
+}
+/* l'erreur typique : compter la perle du haut comme 1 au lieu de 5 */
+function lectureFausseBoulier(n) { return Number(String(n).split('').map(d => (d >= 5 ? d - 4 : d)).join('')); }
+function questionBoulier(level) {
+  const type = rnd(0, 2);
+  if (type < 2) {
+    const nb = level === 'cm2' ? rnd(2, 3) : rnd(3, 4);
+    let n; do { n = rnd(10 ** (nb - 1), 10 ** nb - 1); } while (!String(n).split('').some(d => d >= 5));
+    const faux = [lectureFausseBoulier(n), Number(String(n).split('').reverse().join('')), n + (n % 100 >= 90 ? -10 : 10), n + (n % 10 === 9 ? -1 : 1)].filter(v => v !== n);
+    const detail = String(n).split('').map(Number).map(d => `${d >= 5 ? '5 + ' : ''}${d % 5}`).join(' | ');
+    return eq({ cat: 'Le boulier', prompt: 'Quel nombre est écrit sur ce boulier ? (perle rouge du haut = 5, perle bleue du bas = 1)', svg: svgBoulier(n), answer: String(n), faux: [...new Set(faux.map(String))].slice(0, 3), limit: 35,
+      expl: `Sur chaque tige, on additionne les perles collées à la barre : celle du haut vaut 5, chacune du bas vaut 1. De gauche à droite : ${detail}, donc <strong>${n}</strong>.` });
+  }
+  const d = rnd(1, 9), haut = d >= 5 ? 1 : 0, bas = d % 5, txt = (h, b) => `${h} perle${h > 1 ? 's' : ''} du haut et ${b} du bas`;
+  const faux = [txt(0, d > 4 ? Math.min(d, 5) : d + 1), txt(1, Math.min(4, d)), txt(haut ? 0 : 1, bas + 1), txt(1, (bas + 2) % 5), txt(0, Math.max(0, bas - 1)), txt(2, 0)].filter(x => x !== txt(haut, bas));
+  return eq({ cat: 'Le boulier', prompt: `Pour écrire le chiffre ${d} sur une tige du boulier, quelles perles pousse-t-on contre la barre ?`, answer: txt(haut, bas), faux: [...new Set(faux)].slice(0, 3),
+    expl: `${d} = ${haut ? '5 + ' : ''}${bas} : ${haut ? 'la perle du haut (5)' : 'aucune perle du haut'} et ${bas} perle${bas > 1 ? 's' : ''} du bas.` });
+}
+
+/* ---------- Faire dix (凑十法) et casser la dizaine (破十法) ---------- */
+function questionFaireDix(level) {
+  const u = rnd(6, 9), grand = level !== 'cm2' || Math.random() < 0.5, a = grand ? rnd(1, 9) * 10 + u : u, b = rnd(10 - u + 1, 9), c = 10 - u, r = a + b;
+  if (Math.random() < 0.4) {
+    return eq({ cat: 'Faire dix', prompt: `Pour calculer ${a} + ${b} en « faisant dix », combien ajoute-t-on d'abord à ${a} ?`, answer: String(c), faux: [String(b - c), String(b), String(c + 1)].filter(x => x !== String(c)),
+      expl: `${a} a ${u} unités : il lui manque ${c} pour faire la dizaine suivante (${a + c}). On découpe donc ${b} en ${c} + ${b - c}.` });
+  }
+  return eq({ cat: 'Faire dix', prompt: `Calcule en faisant dix : ${a} + ${b}`, answer: String(r), faux: [String(r - 10), String(r + 1), String(r - 1)],
+    expl: `${b} = ${c} + ${b - c}. D'abord ${a} + ${c} = ${a + c} (on a fait dix), puis ${a + c} + ${b - c} = <strong>${r}</strong>.` });
+}
+function questionCasserDizaine(level) {
+  const b = rnd(6, 9), u = rnd(1, b - 1), grand = level !== 'cm2' || Math.random() < 0.5, t = grand ? rnd(2, 9) : 1, a = t * 10 + u, r = a - b;
+  if (Math.random() < 0.35 && !grand) {
+    const juste = `10 − ${b} = ${10 - b}, puis ${10 - b} + ${u} = ${r}`;
+    return eq({ cat: 'Casser la dizaine', prompt: `Pour calculer ${a} − ${b} en « cassant la dizaine », que fait-on ?`, answer: juste,
+      faux: [`10 − ${b} = ${10 - b}, puis ${u} − ${10 - b}`, `${a} − ${u} = 10, puis 10 + ${b}`, `10 + ${b} = ${10 + b}, puis ${10 + b} − ${u}`],
+      expl: `On casse ${a} en 10 + ${u}. On enlève ${b} à la dizaine : 10 − ${b} = ${10 - b}. Puis on rajoute les unités qu'on avait gardées : ${10 - b} + ${u} = <strong>${r}</strong>.` });
+  }
+  return eq({ cat: 'Casser la dizaine', prompt: `Calcule en cassant la dizaine : ${a} − ${b}`, answer: String(r), faux: [String(r + 10), String(a - (b - u)), String(r + 1)].filter((x, i, arr) => x !== String(r) && arr.indexOf(x) === i),
+    expl: `${a} = ${(t - 1) * 10 ? (t - 1) * 10 + ' + ' : ''}10 + ${u}. On enlève ${b} à une dizaine : 10 − ${b} = ${10 - b}. Puis ${10 - b} + ${u}${t > 1 ? ` + ${(t - 1) * 10}` : ''} = <strong>${r}</strong>.` });
+}
+
+/* ---------- Calcul rapide (速算) ---------- */
+function questionSusuan(level) {
+  const types = level === 'cm2' ? [0, 1, 3] : [0, 1, 2, 3];
+  const type = unDe(types);
+  if (type === 0) { /* 头同尾合十 : mêmes dizaines, unités qui font 10 */
+    const t = rnd(1, 9), u = rnd(1, 9), v = 10 - u, a = 10 * t + u, b = 10 * t + v, p = a * b, droite = String(u * v).padStart(2, '0');
+    return eq({ cat: 'Même dizaine, unités qui font 10', prompt: `Calcule vite : ${a} × ${b}`, answer: String(p), faux: [String(t * (t + 1)) + String(u * v), String(t * t) + droite, String(p + 100)].filter(x => x !== String(p)),
+      expl: `Même chiffre des dizaines (${t}) et unités qui font 10 (${u} + ${v}). On écrit ${t} × ${t + 1} = ${t * (t + 1)}, puis ${u} × ${v} sur deux chiffres : ${droite}. Résultat : <strong>${p}</strong>.` });
+  }
+  if (type === 1) { /* × 11 avec ou sans retenue */
+    const a = rnd(12, 98), d = Math.floor(a / 10), u = a % 10, p = a * 11;
+    return eq({ cat: 'Multiplier par 11', prompt: `Calcule vite : ${a} × 11`, answer: String(p), faux: [`${d}${(d + u) % 10}${u}`, String(p + 100), String(p - 10)].filter(x => x !== String(p)),
+      expl: `On écarte ${d} et ${u}, et on met leur somme au milieu : ${d} + ${u} = ${d + u}.${d + u >= 10 ? ` Comme c'est plus que 9, on garde ${(d + u) % 10} au milieu et on ajoute 1 au premier chiffre.` : ''} Résultat : <strong>${p}</strong>.` });
+  }
+  if (type === 2) { /* 尾同头合十 : mêmes unités, dizaines qui font 10 */
+    const u = rnd(1, 9), x = rnd(1, 9), y = 10 - x, a = 10 * x + u, b = 10 * y + u, p = a * b, droite = String(u * u).padStart(2, '0');
+    return eq({ cat: 'Même unité, dizaines qui font 10', prompt: `Calcule vite : ${a} × ${b}`, answer: String(p), faux: [String(x * y) + droite, String(x * y + u + 1) + droite, String(p + 10)].filter(v => v !== String(p)),
+      expl: `Même chiffre des unités (${u}) et dizaines qui font 10 (${x} + ${y}). On écrit ${x} × ${y} + ${u} = ${x * y + u}, puis ${u} × ${u} sur deux chiffres : ${droite}. Résultat : <strong>${p}</strong>.` });
+  }
+  /* proches de 100 */
+  const x = rnd(1, 9), y = rnd(1, 9), a = 100 - x, b = 100 - y, p = a * b, droite = String(x * y).padStart(2, '0');
+  return eq({ cat: 'Proches de 100', prompt: `Calcule vite : ${a} × ${b}`, answer: String(p), faux: [String(a - y) + String(x * y), String(a - y + 1) + droite, String(p + 100)].filter(v => v !== String(p)),
+    expl: `${a} = 100 − ${x} et ${b} = 100 − ${y}. On écrit ${a} − ${y} = ${a - y}, puis ${x} × ${y} sur deux chiffres : ${droite}. Résultat : <strong>${p}</strong>.` });
+}
+
+/* ---------- Schémas en segments (线段图) ---------- */
+function svgSegments(lignes, total) {
+  /* lignes : [{ nom, parts, etiquette }] ; chaque part a la même longueur */
+  const maxParts = Math.max(...lignes.map(l => l.parts)), unite = Math.min(110, 150 / maxParts), x0 = 52;
+  let s = '';
+  lignes.forEach((l, i) => {
+    const y = 50 + i * 60, w = l.parts * unite;
+    s += `<text x="${x0 - 8}" y="${y + 4}" text-anchor="end" font-size="13" fill="#232134">${l.nom}</text>`;
+    s += `<line x1="${x0}" y1="${y}" x2="${x0 + w}" y2="${y}" stroke="#5B4FE8" stroke-width="4"/>`;
+    for (let k = 0; k <= l.parts; k++) s += `<line x1="${x0 + k * unite}" y1="${y - 7}" x2="${x0 + k * unite}" y2="${y + 7}" stroke="#5B4FE8" stroke-width="2"/>`;
+    if (l.extra) { s += `<line x1="${x0 + w}" y1="${y}" x2="${x0 + w + l.extra}" y2="${y}" stroke="#D85A30" stroke-width="4" stroke-dasharray="5 3"/><text x="${x0 + w + l.extra / 2}" y="${y - 12}" text-anchor="middle" font-size="12" fill="#D85A30">${l.extraTxt}</text>`; }
+    if (l.etiquette) s += `<text x="${x0 + w / 2}" y="${y + 24}" text-anchor="middle" font-size="12" fill="#6B6880">${l.etiquette}</text>`;
+  });
+  if (total) s += `<text x="110" y="${50 + lignes.length * 60}" text-anchor="middle" font-size="13" font-weight="700" fill="#232134">${total}</text>`;
+  return svgWrap(s);
+}
+function questionSegments() {
+  const [n1, n2] = sgDeuxNoms(), obj = sgObjet(), type = rnd(0, 2);
+  if (type === 0) { /* 和差问题 : somme et différence */
+    const pt = rnd(8, 60), D = rnd(4, 30), S = 2 * pt + D, gd = pt + D, demandeGrand = Math.random() < 0.5;
+    const rep = demandeGrand ? gd : pt;
+    return eq({ cat: 'Somme et différence', prompt: `${n1} et ${n2} ont ensemble ${S} ${obj}. ${n1} en a ${D} de plus que ${n2}. Combien ${demandeGrand ? n1 : n2} en a-t-il ?`,
+      svg: svgSegments([{ nom: n1, parts: 1, extra: 40, extraTxt: `+${D}` }, { nom: n2, parts: 1 }], `Total : ${S}`), answer: String(rep), faux: [String(demandeGrand ? pt : gd), String(S / 2 % 1 ? Math.floor(S / 2) : S / 2 + 1), String(S - D)].filter(x => x !== String(rep)), limit: 45,
+      expl: `Sur le schéma, on enlève le bout en trop (${D}) : il reste deux segments égaux, (${S} − ${D}) ÷ 2 = ${pt} pour ${n2}. ${n1} en a ${pt} + ${D} = ${gd}. Réponse : <strong>${rep}</strong>.` });
+  }
+  if (type === 1) { /* 和倍问题 : somme et « fois plus » */
+    const k = rnd(2, 5), pt = rnd(4, 25), S = pt * (k + 1), gd = pt * k, demandeGrand = Math.random() < 0.5, rep = demandeGrand ? gd : pt;
+    return eq({ cat: 'Somme et multiple', prompt: `${n1} a ${k} fois plus de ${obj} que ${n2}. Ensemble, ils en ont ${S}. Combien ${demandeGrand ? n1 : n2} en a-t-il ?`,
+      svg: svgSegments([{ nom: n1, parts: k }, { nom: n2, parts: 1 }], `Total : ${S}`), answer: String(rep), faux: [String(demandeGrand ? pt : gd), String(Math.round(S / k)), String(S - k)].filter(x => x !== String(rep)), limit: 45,
+      expl: `${n2} = 1 segment, ${n1} = ${k} segments : ${k + 1} segments en tout. Un segment = ${S} ÷ ${k + 1} = ${pt}. ${n1} : ${k} × ${pt} = ${gd}. Réponse : <strong>${rep}</strong>.` });
+  }
+  /* 差倍问题 : différence et « fois plus » */
+  const k = rnd(2, 5), pt = rnd(4, 25), D = pt * (k - 1), gd = pt * k, demandeGrand = Math.random() < 0.5, rep = demandeGrand ? gd : pt;
+  return eq({ cat: 'Différence et multiple', prompt: `${n1} a ${k} fois plus de ${obj} que ${n2}, c'est-à-dire ${D} de plus. Combien ${demandeGrand ? n1 : n2} en a-t-il ?`,
+    svg: svgSegments([{ nom: n1, parts: k, etiquette: `${k - 1} segment${k > 2 ? 's' : ''} de plus = ${D}` }, { nom: n2, parts: 1 }]), answer: String(rep), faux: [String(demandeGrand ? pt : gd), String(Math.round(D / k)), String(D + k)].filter(x => x !== String(rep)), limit: 45,
+    expl: `L'écart entre les deux correspond à ${k} − 1 = ${k - 1} segment${k > 2 ? 's' : ''} : un segment = ${D} ÷ ${k - 1} = ${pt}. ${n1} : ${k} × ${pt} = ${gd}. Réponse : <strong>${rep}</strong>.` });
+}
+
+/* ---------- Problèmes classiques ---------- */
+function questionClassique() {
+  const type = rnd(0, 3);
+  if (type === 0) { /* 鸡兔同笼 : faisans et lapins (Sunzi Suanjing) */
+    const original = Math.random() < 0.2, F = original ? 23 : rnd(3, 25), L = original ? 12 : rnd(3, 20), T = F + L, P = 2 * F + 4 * L;
+    return eq({ cat: 'Faisans et lapins', prompt: `${original ? 'Problème du <em>Sunzi Suanjing</em>, il y a plus de 1 500 ans : ' : ''}Dans une cage, il y a des faisans et des lapins : ${T} têtes et ${P} pattes. Combien de lapins ?`, answer: String(L), faux: [String(F), String(Math.round(T / 2)), String(L + 2)].filter((x, i, a) => x !== String(L) && a.indexOf(x) === i), limit: 60,
+      expl: `La méthode chinoise « lever les pattes » : chaque animal lève 2 pattes, cela fait ${2 * T} pattes en l'air. Il reste ${P} − ${2 * T} = ${P - 2 * T} pattes au sol : ce sont les 2 autres pattes de chaque lapin. ${P - 2 * T} ÷ 2 = <strong>${L} lapins</strong> (et ${F} faisans).` });
+  }
+  if (type === 1) { /* 植树问题 : planter des arbres */
+    const d = rnd(2, 6), k = rnd(5, 20), L = d * k, cas = rnd(0, 3);
+    const enonces = ['aux deux bouts', "à un seul bout", "à aucun des deux bouts", 'tout autour d\'un étang (le chemin fait une boucle)'];
+    const reps = [k + 1, k, k - 1, k], regles = ['un arbre de plus que d\'intervalles', 'autant d\'arbres que d\'intervalles', 'un arbre de moins que d\'intervalles', 'sur une boucle, autant d\'arbres que d\'intervalles'];
+    const prompt = cas === 3 ? `Un chemin fait le tour d'un étang : c'est une boucle de ${L} m. On plante un arbre tous les ${d} m. Combien d'arbres faut-il ?`
+      : `Le long d'un chemin droit de ${L} m, on plante un arbre tous les ${d} m, avec des arbres ${enonces[cas]}. Combien d'arbres faut-il ?`;
+    return eq({ cat: 'Planter des arbres', prompt, answer: String(reps[cas]), faux: [k - 1, k, k + 1, k + 2].filter(v => v !== reps[cas]).map(String), limit: 50,
+      expl: `${L} ÷ ${d} = ${k} intervalles. Règle : ${regles[cas]}, donc <strong>${reps[cas]}</strong> arbres.` });
+  }
+  if (type === 2) { /* 归一问题 : passer par l'unité */
+    const n = rnd(3, 9), pu = rnd(2, 12), m = rnd(2, 12), obj = unDe(['cahiers', 'stylos', 'livres', 'gâteaux']);
+    return eq({ cat: "Passer par l'unité", prompt: `${n} ${obj} coûtent ${n * pu} €. Combien coûtent ${m === n ? m + 1 : m} ${obj} ?`, answer: String(pu * (m === n ? m + 1 : m)), faux: [String(n * pu + (m === n ? m + 1 : m)), String(pu * (m === n ? m + 1 : m) + pu), String(Math.max(1, pu * (m === n ? m + 1 : m) - pu))], limit: 45,
+      expl: `D'abord l'unité (归一) : 1 ${obj.slice(0, -1)} coûte ${n * pu} ÷ ${n} = ${pu} €. Puis ${m === n ? m + 1 : m} × ${pu} = <strong>${pu * (m === n ? m + 1 : m)} €</strong>.` });
+  }
+  /* 相遇问题 : deux marcheurs qui se rencontrent */
+  const v1 = rnd(3, 8), v2 = rnd(3, 8), t = rnd(2, 6), D = (v1 + v2) * t, [n1, n2] = sgDeuxNoms();
+  return eq({ cat: 'La rencontre', prompt: `${n1} et ${n2} habitent à ${D} km l'un de l'autre et partent en même temps l'un vers l'autre, à vélo. ${n1} roule à ${v1} km/h, ${n2} à ${v2} km/h. Au bout de combien d'heures se rencontrent-ils ?`, answer: `${t} h`, faux: [`${t + 1} h`, `${Math.max(1, t - 1)} h`, `${Math.round(D / Math.max(v1, v2))} h`].filter((x, i, a) => x !== `${t} h` && a.indexOf(x) === i), limit: 60,
+    expl: `Chaque heure, la distance entre eux diminue de ${v1} + ${v2} = ${v1 + v2} km. ${D} ÷ ${v1 + v2} = <strong>${t} h</strong>.` });
+}
+
+/* ---------- Une question, plusieurs méthodes (一题多解) ---------- */
+/* On fabrique des méthodes justes et des méthodes fausses, puis on les
+   CALCULE : seule l'une d'elles donne le bon résultat. */
+function questionVariation() {
+  let a, b; do { a = rnd(12, 49); b = rnd(3, 9); } while (a % 10 === 0 || a % 10 === 5);
+  const d = Math.floor(a / 10) * 10, u = a % 10, rond = d + 10, k = rond - a, cible = a * b;
+  const justes = [[`${d} × ${b} + ${u} × ${b}`, d * b + u * b], [`${rond} × ${b} − ${k} × ${b}`, rond * b - k * b], [`${a} × ${b - 1} + ${a}`, a * (b - 1) + a]];
+  const fausses = [[`${d} × ${b} + ${u}`, d * b + u], [`${rond} × ${b} − ${k}`, rond * b - k], [`${a} × ${b - 1} + ${b}`, a * (b - 1) + b], [`${d} × ${u} + ${b}`, d * u + b], [`${d} × ${b} + ${u} × ${b + 1}`, d * b + u * (b + 1)]]
+    .filter(([, v]) => v !== cible);
+  const [txt] = unDe(justes);
+  return eq({ cat: 'Plusieurs méthodes', prompt: `Une seule de ces façons de calculer donne le bon résultat de ${a} × ${b}. Laquelle ?`, answer: txt, faux: shuffle(fausses).slice(0, 3).map(f => f[0]), limit: 50,
+    expl: `${a} × ${b} = ${cible}. Les trois bonnes méthodes : décomposer (${justes[0][0]}), arrondir puis corriger (${justes[1][0]}), ou retirer une fois (${justes[2][0]}). Les autres oublient de multiplier une partie : par exemple ${fausses[0][0]} = ${fausses[0][1]}.` });
+}
+
+/* ---------- Le calcul mental quotidien (口算) ---------- */
+function questionKousuan(level) {
+  const type = rnd(0, 4);
+  let txt, r;
+  if (type === 0) { const a = rnd(2, 9), b = rnd(2, 9); txt = `${a} × ${b}`; r = a * b; }
+  else if (type === 1) { const b = rnd(2, 9), r0 = rnd(2, 9); txt = `${b * r0} ÷ ${b}`; r = r0; }
+  else if (type === 2) { const a = rnd(11, level === 'cm2' ? 69 : 89), b = rnd(11, 99 - a); txt = `${a} + ${b}`; r = a + b; }
+  else if (type === 3) { const a = rnd(30, 99), b = rnd(11, a - 5); txt = `${a} − ${b}`; r = a - b; }
+  else { const a = rnd(11, 89); txt = `${a} + ? = 100`; r = 100 - a; }
+  const opts = new Set([r]); for (const v of numericOptions(r, 0)) if (v > 0) opts.add(v); for (let k = 1; opts.size < 4; k++) opts.add(r + 10 * k);
+  return q({ category: 'Kǒusuàn', prompt: '口算 — vite et juste !', formula: txt, answer: String(r), options: shuffle([...opts]).map(String), limit: 10,
+    expl: type === 4 ? `Complément à 100 : ${100 - r} + ${r} = 100.` : `${txt} = ${r}.` });
+}
+
+/* ---------- La méthode chinoise ---------- */
+const CN_METHODE = [
+  { cat: 'La méthode', prompt: "Que veut dire le principe chinois 精讲多练 (jīng jiǎng duō liàn) ?", answer: 'Expliquer peu mais bien, et pratiquer beaucoup', faux: ['Expliquer longtemps et pratiquer peu', 'Apprendre seul sans professeur', 'Ne jamais refaire un exercice'], expl: "Une explication courte et précise, puis beaucoup d'exercices variés : c'est le cœur de la méthode." },
+  { cat: 'La méthode', prompt: "Pourquoi la comptine chinoise des tables (九九) n'a-t-elle que 45 lignes ?", answer: 'Parce que 3 × 7 et 7 × 3 donnent le même résultat', faux: ['Parce qu\'on ne va que jusqu\'à 5', 'Parce que les grandes tables sont interdites', 'Parce qu\'on oublie la table de 9'], expl: "a × b = b × a : on ne dit que le petit facteur d'abord, de 一一得一 à 九九八十一." },
+  { cat: 'La méthode', prompt: "Que fait-on en Chine presque chaque jour en classe, en quelques minutes ?", answer: 'Du calcul mental rapide (口算)', faux: ['Une longue dictée', 'Un contrôle de 2 heures', 'Du coloriage'], expl: "Le kǒusuàn : quelques minutes de calcul mental chaque jour, pour que les calculs de base deviennent automatiques." },
+  { cat: 'La méthode', prompt: "Que signifie 一题多解 (yì tí duō jiě) ?", answer: 'Une question, plusieurs façons de la résoudre', faux: ['Une seule bonne méthode', 'Beaucoup de questions faciles', 'Une réponse pour toutes les questions'], expl: "Chercher plusieurs méthodes pour un même problème rend le raisonnement souple." },
+  { cat: 'La méthode', prompt: "Qu'est-ce que la « variation » (变式, biànshì) ?", answer: "Changer un peu un exercice pour voir ce qui reste pareil et ce qui change", faux: ['Recopier exactement le même exercice', 'Changer de matière', 'Faire les exercices dans le désordre'], expl: "En faisant varier un seul élément, l'élève comprend la structure du problème." },
+  { cat: 'La méthode', prompt: "Que vaut une perle du haut sur le boulier chinois ?", answer: '5', faux: ['1', '10', '2'], expl: "En haut, chaque perle poussée contre la barre vaut 5 ; en bas, chacune vaut 1." },
+  { cat: 'La méthode', prompt: "À quoi sert un schéma en segments (线段图) ?", answer: 'À voir les quantités d\'un problème pour trouver le calcul', faux: ['À décorer la copie', 'À mesurer la table', 'À écrire plus vite'], expl: "Chaque quantité devient un segment : on voit ce qu'il faut ajouter, enlever ou partager." },
+  { cat: 'La méthode', prompt: "Quel chiffre s'écrit 七 en chinois ?", answer: '7', faux: ['1', '4', '9'], expl: "一 1, 二 2, 三 3, 四 4, 五 5, 六 6, 七 7, 八 8, 九 9, 十 10." }
+];
 
 /* ================= Domaines et compétences ================= */
 function q(obj) { return Object.assign({ unit: '', svg: null, limit: 18 }, obj); }
@@ -2352,6 +2583,82 @@ const DOMAINS = [
       reperes: [['1. La question', "Lis-la avant le texte"], ['2. Mots-clés', 'who, where, why, how many'], ['3. La phrase', 'Retrouve-la dans le texte'], ['4. Vérifier', 'Ma réponse répond-elle à la question ?']],
       exemplesEn: ['Last summer, Holly went to Scotland with her grandparents.', 'They travelled by train because Grandpa doesn\'t like planes.'],
       question() { return questionLecture(); } }
+  ] },
+
+  /* ========== Méthodes chinoises ========== */
+  { id: 'chine', emoji: '🇨🇳', title: 'Méthodes chinoises', skills: [
+    { id: 'cn-methode', emoji: '🏮', title: 'Comment on apprend les maths en Chine', explanation: "Les grands principes de l'école chinoise, et comment les appliquer chaque jour.", levels: CN_NIVEAUX,
+      cours: [
+        "Les élèves chinois, en particulier à Shanghai, sont parmi les meilleurs du monde en maths dans les évaluations internationales ; l'Angleterre s'est même inspirée de leur méthode (la « maîtrise », <em>mastery</em>). Quatre idées la résument.",
+        "<strong>精讲多练</strong> (jīng jiǎng duō liàn) : <strong>expliquer peu mais bien, pratiquer beaucoup</strong>. <strong>口算</strong> (kǒusuàn) : <strong>quelques minutes de calcul mental chaque jour</strong>, pour que les calculs de base deviennent automatiques. <strong>变式</strong> (biànshì), la <strong>variation</strong> : on change un seul détail d'un exercice pour voir ce qui reste pareil. <strong>一题多解</strong> (yì tí duō jiě) : <strong>une question, plusieurs méthodes</strong>.",
+        "On s'appuie aussi sur des <strong>outils</strong> : la <strong>comptine des tables</strong> (九九), le <strong>boulier</strong> (算盘) et les <strong>schémas en segments</strong> (线段图) pour les problèmes. Et on avance <strong>pas à pas</strong> : on ne passe à la suite que lorsque l'étape est bien comprise. Les chiffres chinois : 一 1, 二 2, 三 3, 四 4, 五 5, 六 6, 七 7, 八 8, 九 9, 十 10."
+      ],
+      reperes: [['精讲多练', 'Expliquer peu, pratiquer beaucoup'], ['口算', 'Calcul mental chaque jour'], ['变式', 'Faire varier un seul détail'], ['一题多解', 'Plusieurs méthodes pour une question']],
+      question() { return eq(unDe(CN_METHODE)); } },
+    { id: 'cn-comptine', emoji: '🎵', title: 'La comptine des tables (九九)', explanation: "Les tables de multiplication en 45 lignes, récitées comme une comptine depuis plus de 2 000 ans.", levels: CN_NIVEAUX,
+      cours: [
+        "En Chine, les tables se récitent comme une <strong>comptine rythmée</strong>, le <strong>九九乘法表</strong> (« la table du neuf-neuf »), connue depuis plus de 2 000 ans. Chaque ligne dit les deux facteurs puis le produit, sans « fois » ni « égale » : <strong>三七二十一</strong> (sān qī èrshíyī) = 3 × 7 = 21.",
+        "La règle d'or : on dit toujours <strong>le petit facteur d'abord</strong>. Comme 3 × 7 = 7 × 3, une seule ligne suffit pour les deux : la comptine n'a que <strong>45 lignes</strong> au lieu de 81, de 一一得一 (1 × 1 = 1) à 九九八十一 (9 × 9 = 81).",
+        "Quand le produit n'a qu'un chiffre, on ajoute <strong>得</strong> (dé, « donne ») : 二三得六 (2 × 3 = 6). Le rythme aide la mémoire : récite à voix haute, un peu chaque jour. Pour lire les produits : 二十一 = « deux dix un » = 21."
+      ],
+      reperes: [['三七二十一', '3 × 7 = 21'], ['Petit d\'abord', '7 × 3 se dit 三七'], ['45 lignes', 'grâce à a × b = b × a'], ['得', 'produit à un seul chiffre']],
+      question() { return questionComptine(); } },
+    { id: 'cn-boulier', emoji: '🧮', title: 'Le boulier chinois (算盘)', explanation: "Lire et écrire les nombres avec les perles : 5 en haut, 1 en bas.", levels: CN_NIVEAUX,
+      cours: [
+        "Le <strong>suànpán</strong> (算盘) est le boulier chinois. Chaque <strong>tige</strong> est un rang : unités à droite, puis dizaines, centaines, milliers. Une <strong>barre</strong> sépare le haut du bas.",
+        "Seules comptent les perles <strong>poussées contre la barre</strong> : chaque perle <strong>du haut vaut 5</strong>, chaque perle <strong>du bas vaut 1</strong>. Pour écrire 7 sur une tige : 1 perle du haut (5) + 2 du bas (2). Pour 4 : 4 perles du bas. Pour 0 : aucune perle contre la barre.",
+        "Le boulier entraîne à voir les nombres comme « 5 + quelque chose » et « 10 + quelque chose ». Les meilleurs calculateurs finissent par l'imaginer dans leur tête : c'est le <strong>calcul mental au boulier</strong> (珠心算)."
+      ],
+      reperes: [['Haut', 'Chaque perle vaut 5'], ['Bas', 'Chaque perle vaut 1'], ['Contre la barre', 'Seules ces perles comptent'], ['Tiges', 'u · d · c · m de droite à gauche']],
+      question(level) { return questionBoulier(level); } },
+    { id: 'cn-faire-dix', emoji: '🔟', title: 'Faire dix et casser la dizaine (凑十, 破十)', explanation: "Les deux méthodes chinoises pour additionner et soustraire en passant la dizaine.", levels: CN_NIVEAUX,
+      cours: [
+        "<strong>凑十法</strong> (còu shí fǎ), <strong>« faire dix »</strong>, pour additionner : on complète d'abord à la dizaine. 8 + 5 : il manque 2 à 8 pour faire 10, donc on découpe 5 en 2 + 3 : 8 + 2 = 10, puis 10 + 3 = <strong>13</strong>. Avec de grands nombres : 47 + 6 = 47 + 3 + 3 = 50 + 3 = 53.",
+        "<strong>破十法</strong> (pò shí fǎ), <strong>« casser la dizaine »</strong>, pour soustraire : 13 − 8. On casse 13 en 10 + 3. On enlève 8 à la dizaine : 10 − 8 = 2. Puis on rajoute les 3 unités gardées : 2 + 3 = <strong>5</strong>. Avec de grands nombres : 52 − 7 = 40 + (10 − 7) + 2 = 45.",
+        "Ces deux méthodes reposent sur les <strong>compléments à 10</strong> (1 et 9, 2 et 8, 3 et 7, 4 et 6, 5 et 5), qu'il faut connaître par cœur."
+      ],
+      reperes: [['凑十', 'Additionner : compléter à 10 d\'abord'], ['破十', 'Soustraire : enlever à la dizaine'], ['8 + 5', '8 + 2 + 3 = 13'], ['13 − 8', '(10 − 8) + 3 = 5']],
+      question(level) { return Math.random() < 0.5 ? questionFaireDix(level) : questionCasserDizaine(level); } },
+    { id: 'cn-susuan', emoji: '⚡', title: 'Multiplications éclair (速算)', explanation: "Les astuces chinoises de calcul rapide : 23 × 27, 34 × 74, 97 × 96, × 11.", levels: CN_NIVEAUX,
+      cours: [
+        "<strong>Même dizaine, unités qui font 10</strong> (头同尾合十) : 23 × 27. On multiplie le chiffre des dizaines par lui-même + 1 : 2 × 3 = 6 ; puis les unités, <strong>sur deux chiffres</strong> : 3 × 7 = 21. Résultat : <strong>621</strong>. Attention : 41 × 49 → 4 × 5 = 20 et 1 × 9 = <strong>09</strong>, donc 2009.",
+        "<strong>Même unité, dizaines qui font 10</strong> (尾同头合十) : 34 × 74. On fait 3 × 7 + 4 = 25, puis 4 × 4 = 16 : <strong>2516</strong>. <strong>Proches de 100</strong> : 97 × 96 → 97 − 4 = 93, puis 3 × 4 = 12 : <strong>9312</strong>.",
+        "<strong>× 11</strong> : on écarte les deux chiffres et on met leur somme au milieu : 43 × 11 = 4|7|3 = 473. Si la somme dépasse 9, on reporte 1 : 78 × 11 → 7|15|8 → <strong>858</strong>."
+      ],
+      reperes: [['23 × 27', '2×3 | 3×7 → 621'], ['34 × 74', '3×7+4 | 4×4 → 2516'], ['97 × 96', '97−4 | 3×4 → 9312'], ['Deux chiffres', 'La partie droite s\'écrit toujours sur 2 chiffres']],
+      question(level) { return questionSusuan(level); } },
+    { id: 'cn-segments', emoji: '📏', title: 'Les schémas en segments (线段图)', explanation: "Dessiner les quantités en segments pour résoudre les problèmes de somme, de différence et de « fois plus ».", levels: CN_NIVEAUX,
+      cours: [
+        "En Chine, on résout les problèmes avec un <strong>schéma en segments</strong> (线段图) : chaque quantité devient un trait, et l'on voit tout de suite quoi calculer. Trois familles reviennent sans cesse.",
+        "<strong>Somme et différence</strong> (和差问题) : on enlève la différence au total, il reste deux parts égales. Petit = (somme − différence) ÷ 2. <strong>Somme et multiple</strong> (和倍问题) : si l'un a 3 fois plus, le total fait 3 + 1 = 4 segments ; un segment = total ÷ 4.",
+        "<strong>Différence et multiple</strong> (差倍问题) : si l'un a 3 fois plus, l'écart vaut 3 − 1 = 2 segments ; un segment = écart ÷ 2. Toujours : <strong>dessine, trouve la valeur d'un segment, puis réponds à la question</strong>."
+      ],
+      reperes: [['和差', 'Petit = (somme − différence) ÷ 2'], ['和倍', '1 segment = somme ÷ (k + 1)'], ['差倍', '1 segment = écart ÷ (k − 1)'], ['Méthode', 'Dessiner → 1 segment → répondre']],
+      question() { return questionSegments(); } },
+    { id: 'cn-classiques', emoji: '📜', title: 'Les grands problèmes chinois', explanation: "Faisans et lapins, arbres à planter, passer par l'unité, la rencontre : les classiques de l'école chinoise.", levels: CN_NIVEAUX,
+      cours: [
+        "<strong>Faisans et lapins</strong> (鸡兔同笼) : un problème du livre <em>Sunzi Suanjing</em>, écrit il y a plus de 1 500 ans : « 35 têtes et 94 pattes ». La méthode « lever les pattes » : chaque animal lève 2 pattes (70 en l'air) ; les 24 pattes restantes sont celles des lapins, 2 chacun : <strong>12 lapins</strong> et 23 faisans.",
+        "<strong>Planter des arbres</strong> (植树问题) : on compte d'abord les <strong>intervalles</strong> (longueur ÷ écart). Ligne avec arbres aux deux bouts : intervalles + 1 ; à un seul bout : autant ; à aucun bout : intervalles − 1 ; sur une boucle : autant.",
+        "<strong>Passer par l'unité</strong> (归一问题) : 4 cahiers coûtent 12 €, donc 1 cahier coûte 3 €, et 7 cahiers 21 €. <strong>La rencontre</strong> (相遇问题) : deux personnes qui vont l'une vers l'autre se rapprochent de la <strong>somme</strong> de leurs vitesses chaque heure : temps = distance ÷ (v₁ + v₂)."
+      ],
+      reperes: [['鸡兔同笼', 'Lever 2 pattes par animal'], ['植树', 'Compter les intervalles d\'abord'], ['归一', "Calculer d'abord pour 1"], ['相遇', 'Temps = distance ÷ (v₁ + v₂)']],
+      question() { return questionClassique(); } },
+    { id: 'cn-variation', emoji: '🔀', title: 'Une question, plusieurs méthodes (一题多解)', explanation: "Reconnaître les bonnes façons de calculer, et repérer celles qui ont un piège.", levels: CN_NIVEAUX,
+      cours: [
+        "Le principe <strong>一题多解</strong> : pour un même calcul, il existe souvent plusieurs bons chemins. Les comparer rend le calcul souple et permet de <strong>vérifier</strong> son résultat par une autre voie.",
+        "Pour 23 × 6 : <strong>décomposer</strong> (20 × 6 + 3 × 6 = 120 + 18), <strong>arrondir puis corriger</strong> (30 × 6 − 7 × 6 = 180 − 42) ou <strong>retirer une fois</strong> (23 × 5 + 23). Les trois donnent 138.",
+        "Le piège le plus fréquent : <strong>oublier de multiplier une partie</strong>. 20 × 6 + 3 = 123 est faux, car le 3 doit aussi être multiplié par 6. De même 30 × 6 − 7 = 173 est faux : on doit retirer 7 × 6."
+      ],
+      reperes: [['Décomposer', '20 × 6 + 3 × 6'], ['Arrondir', '30 × 6 − 7 × 6'], ['Retirer une fois', '23 × 5 + 23'], ['Piège', 'Chaque partie doit être multipliée']],
+      question() { return questionVariation(); } },
+    { id: 'cn-kousuan', emoji: '⏱️', title: 'Le calcul mental du jour (口算)', explanation: "12 calculs rapides et variés, comme dans les classes chinoises chaque matin.", levels: CN_NIVEAUX,
+      cours: [
+        "Dans les écoles chinoises, chaque journée de maths commence souvent par quelques minutes de <strong>口算</strong> (kǒusuàn) : une série de calculs simples à faire de tête, <strong>vite et juste</strong>.",
+        "L'objectif n'est pas la difficulté mais l'<strong>automatisme</strong> : tables, divisions, additions et soustractions jusqu'à 100, compléments à 100. Quand ces calculs sont automatiques, la tête reste libre pour réfléchir aux problèmes.",
+        "Conseil : d'abord la <strong>justesse</strong>, puis la <strong>vitesse</strong>. Refais cette série chaque jour : 10 secondes par calcul."
+      ],
+      reperes: [['Chaque jour', 'Quelques minutes suffisent'], ['Justesse', "D'abord sans erreur"], ['Vitesse', 'Ensuite plus vite'], ['But', 'Libérer la tête pour les problèmes']],
+      question(level) { return questionKousuan(level); } }
   ] },
 
   /* ========== Histoire ========== */
@@ -3705,10 +4012,10 @@ function renderCours(s, d) {
     <div class="section-label">${d.id === 'olympiades' ? 'La technique' : 'La leçon'}</div>
     <div class="cours-card">${s.cours.map(par => `<p>${par}</p>`).join('')}${reperes}</div>
     ${s.exemplesEn ? `<div class="section-label">🔊 Écoute et répète</div><div class="cours-card">${s.exemplesEn.map((t, i) => `<button class="ligne-en" data-action="dire-exemple-en" data-i="${i}">🔊 ${t}</button>`).join('')}</div>` : ''}
-    <div class="btn-stack" style="margin-top:0.5rem;"><button class="btn btn-primary" data-action="start-skill-quiz">${d.id === 'olympiades' ? `✨ S'entraîner (${nbQuestions(d.id, s.id)} problèmes · niveau ${olyLabel()})` : '✨ Pratiquer (8 questions, chrono)'}</button></div>
+    <div class="btn-stack" style="margin-top:0.5rem;"><button class="btn btn-primary" data-action="start-skill-quiz">${d.id === 'olympiades' ? `✨ S'entraîner (${nbQuestions(d.id, s.id)} problèmes · niveau ${olyLabel()})` : `✨ Pratiquer (${nbQuestions(d.id, s.id)} questions, chrono)`}</button></div>
   </div>`;
 }
-function nbQuestions(dId, sId) { return sId === 'oly-concours' ? 12 : 8; }
+function nbQuestions(dId, sId) { return sId === 'oly-concours' || sId === 'cn-kousuan' ? 12 : 8; }
 
 function renderSkillLesson() {
   const s = getSkill(state.currentDomain, state.currentSkill); const d = getDomain(state.currentDomain);
