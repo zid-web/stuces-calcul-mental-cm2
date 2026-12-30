@@ -84,6 +84,24 @@ Aux niveaux CM2 et 6ème, le module **🇬🇧 Anglais · A2 Flyers** prépare �
 
 Chaque leçon a une rubrique **« Écoute et répète »** avec des phrases modèles à faire lire par le téléphone. Si l'accent entendu est français, il faut installer une voix anglaise dans les réglages de synthèse vocale du téléphone.
 
+### Méthodes chinoises
+
+Aux trois niveaux, le module **🇨🇳 Méthodes chinoises** reprend les méthodes de l'école primaire chinoise. Il compte neuf leçons, chacune avec ses problèmes corrigés :
+
+| Leçon | Contenu |
+|---|---|
+| 🏮 Comment on apprend les maths en Chine | 精讲多练 (expliquer peu, pratiquer beaucoup), 口算 quotidien, 变式 (variation), 一题多解, chiffres chinois |
+| 🎵 La comptine des tables (九九) | les 45 lignes, petit facteur d'abord, 得 ; lire une ligne en caractères (三七二十一 = 3 × 7 = 21) et retrouver la ligne d'un produit |
+| 🧮 Le boulier (算盘) | lire un nombre sur un boulier dessiné (perle du haut = 5, du bas = 1), écrire un chiffre |
+| 🔟 Faire dix et casser la dizaine (凑十, 破十) | 8 + 5 = 8 + 2 + 3 ; 13 − 8 = (10 − 8) + 3 |
+| ⚡ Multiplications éclair (速算) | 23 × 27, 34 × 74, 97 × 96, × 11 avec retenue |
+| 📏 Les schémas en segments (线段图) | somme et différence, somme et multiple, différence et multiple, avec le schéma dessiné |
+| 📜 Les grands problèmes chinois | faisans et lapins du *Sunzi Suanjing*, planter des arbres, passer par l'unité, la rencontre |
+| 🔀 Une question, plusieurs méthodes (一题多解) | reconnaître la seule façon juste de calculer parmi des méthodes piégées |
+| ⏱️ Le calcul mental du jour (口算) | 12 calculs rapides, 10 secondes chacun |
+
+Tous les problèmes sont générés ; chaque modèle a été vérifié par un calcul indépendant (lecture du boulier dessiné, relecture des caractères chinois, évaluation des méthodes) sur des milliers de tirages.
+
 ### Fonctionnement sans connexion
 
 L'application ne dépend d'**aucune ressource extérieure** : pas de bibliothèque distante, pas de police en ligne, pas d'image téléchargée. Tout tient dans `index.html`, et le service worker met en cache les cinq fichiers du site.
